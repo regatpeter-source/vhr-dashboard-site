@@ -47,7 +47,8 @@ test('canonical pages, permanent aliases, sitemap and noindex headers are consis
   const sitemap = await (await get('/sitemap.xml')).text();
   assert.equal(sitemap, fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8'));
   const locations = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
-  assert.equal(locations.length, PUBLIC_PAGES.length + 1);
+  assert.equal(locations.length, PUBLIC_PAGES.length + 2);
+  assert.ok(locations.includes(ORIGIN + '/privacy-vhr-seniors'));
   assert.equal(new Set(locations).size, locations.length);
   for (const location of locations) {
     const route = new URL(location).pathname;
@@ -63,6 +64,11 @@ test('canonical pages, permanent aliases, sitemap and noindex headers are consis
     assert.equal(response.status, 301);
     assert.equal(response.headers.get('location'), '/site-vitrine/' + page + '?success=1');
   }
+  for (const alias of ['/privacy-vhr-seniors.html', '/site-vitrine/privacy-vhr-seniors.html']) {
+    const response = await get(alias + '?source=meta');
+    assert.equal(response.status, 301, alias);
+    assert.equal(response.headers.get('location'), '/privacy-vhr-seniors?source=meta');
+  }
   for (const route of ['/account.html', '/site-vitrine/account.html', '/site-vitrine/account.clean.html', '/vhr-dashboard-pro.html', '/api/me']) {
     const response = await get(route);
     assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow', route);
@@ -77,6 +83,38 @@ test('canonical pages, permanent aliases, sitemap and noindex headers are consis
   }
   for (const route of ['/.env', '/.git/index', '/wp-admin/install.php']) {
     assert.equal((await get(route)).status, 404, route);
+  }
+});
+
+test('Seniors privacy is readable without scripts and provides a direct deletion contact', async t => {
+  const app = express();
+  app.use(contentSecurityPolicy());
+  installSeoRoutes(app, root);
+  app.use('/site-vitrine', express.static(path.join(root, 'site-vitrine')));
+  const server = await new Promise(resolve => {
+    const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
+  });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const response = await fetch(base + '/privacy-vhr-seniors', { redirect: 'manual' });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /text\/html; charset=utf-8/);
+  assert.equal(response.headers.get('set-cookie'), null);
+  assert.doesNotMatch(response.headers.get('content-security-policy'), /googletagmanager|sha256-/);
+  const page = await response.text();
+  assert.match(page, /<html lang="fr">/);
+  assert.match(page, /<h1>Politique de confidentialité<br>VHR Seniors<\/h1>/);
+  assert.match(page, /id="suppression"/);
+  assert.match(page, /href="mailto:support@vhr-dashboard-site\.com\?subject=Suppression/);
+  assert.doesNotMatch(page, /<script\b|<iframe\b|<form\b/i);
+  for (const [, href] of page.matchAll(/href="([^"]+)"/g)) {
+    if (href.startsWith('#')) assert.ok(page.includes(`id="${href.slice(1)}"`), href);
+    if (href.startsWith('/')) {
+      assert.equal((await fetch(base + href, { redirect: 'manual' })).status, 200, href);
+    }
+  }
+  for (const route of ['/', '/site-vitrine/mentions.html']) {
+    assert.match(await (await fetch(base + route)).text(), /href="\/privacy-vhr-seniors"/, route);
   }
 });
 

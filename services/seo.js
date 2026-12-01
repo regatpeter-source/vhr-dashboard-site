@@ -20,6 +20,14 @@ function installSeoRoutes(app, root) {
   app.get('/robots.txt', (_req, res) => res.type('text/plain').sendFile(path.join(root, 'robots.txt')));
   app.get('/sitemap.xml', (_req, res) => res.type('application/xml').sendFile(path.join(root, 'sitemap.xml')));
   app.get('/site-vitrine/robots.txt', (_req, res) => res.redirect(301, '/robots.txt'));
+  // Keep the standalone privacy page outside the GTM-enabled showcase pages.
+  app.get('/privacy-vhr-seniors', (_req, res) => {
+    res.type('html').sendFile(path.join(root, 'site-vitrine', 'privacy-vhr-seniors.html'));
+  });
+  app.get(['/privacy-vhr-seniors.html', '/site-vitrine/privacy-vhr-seniors.html'], (req, res) => {
+    const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    res.redirect(301, '/privacy-vhr-seniors' + query);
+  });
   app.get(['/', '/site-vitrine/index.html', '/site-vitrine/', '/site-vitrine', '/index.html'], (req, res) => {
     if (req.path !== '/') {
       const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';

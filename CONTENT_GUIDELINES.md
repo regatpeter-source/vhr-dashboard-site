@@ -1,5 +1,11 @@
 # 📝 VHR DASHBOARD - Content Guidelines & Brand Voice
 
+## Politique de confidentialité VHR Seniors
+
+La page [VHR Seniors](site-vitrine/privacy-vhr-seniors.html) est servie à `/privacy-vhr-seniors` par [les routes publiques](services/seo.js) sur Express/Render. Les alias `.html` redirigent vers cette URL. Elle reste distincte de la politique VHR Dashboard et ne charge ni mesure d’audience ni chatbot.
+
+Le texte décrit le fonctionnement local de Seniors 1.9.6, pas une future intégration des comptes ou abonnements Meta. Vérifier les données réellement traitées et mettre à jour la politique avant toute nouvelle collecte. Validation locale : `node --test tests/site-maintenance.test.cjs`. Après déploiement, vérifier l’accès public HTTPS sans connexion avant de renseigner l’URL dans Meta ; la réussite des tests locaux ne prouve pas sa publication.
+
 ## Brand Identity
 
 ### Mission
