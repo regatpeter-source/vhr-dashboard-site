@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const express = require('express');
-const { installSeoRoutes, ORIGIN, PUBLIC_PAGES } = require('../services/seo');
+const { installSeoRoutes, ORIGIN, PUBLIC_PAGES, SENIORS_PAGES } = require('../services/seo');
 const { contentSecurityPolicy, GTM_INLINE_SCRIPT_HASH } = require('../services/csp');
 const fields = require('../services/subscription-fields');
 const { isRevokedAdminSession, INCIDENT_CUTOFF } = require('../services/admin-sessions');
@@ -47,8 +47,9 @@ test('canonical pages, permanent aliases, sitemap and noindex headers are consis
   const sitemap = await (await get('/sitemap.xml')).text();
   assert.equal(sitemap, fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8'));
   const locations = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
-  assert.equal(locations.length, PUBLIC_PAGES.length + 2);
+  assert.equal(locations.length, PUBLIC_PAGES.length + 1 + SENIORS_PAGES.filter(page => !page.draft).length);
   assert.ok(locations.includes(ORIGIN + '/privacy-vhr-seniors'));
+  assert.ok(!locations.includes(ORIGIN + '/terms-vhr-seniors'));
   assert.equal(new Set(locations).size, locations.length);
   for (const location of locations) {
     const route = new URL(location).pathname;
@@ -91,6 +92,7 @@ test('Seniors privacy is readable without scripts and provides a direct deletion
   app.use(contentSecurityPolicy());
   installSeoRoutes(app, root);
   app.use('/site-vitrine', express.static(path.join(root, 'site-vitrine')));
+  app.use(express.static(path.join(root, 'public')));
   const server = await new Promise(resolve => {
     const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
   });
@@ -115,6 +117,77 @@ test('Seniors privacy is readable without scripts and provides a direct deletion
   }
   for (const route of ['/', '/site-vitrine/mentions.html']) {
     assert.match(await (await fetch(base + route)).text(), /href="\/privacy-vhr-seniors"/, route);
+  }
+});
+
+test('Seniors pages work anonymously with local assets, valid links and no tracking or checkout', async t => {
+  const app = express();
+  app.use(contentSecurityPolicy());
+  installSeoRoutes(app, root);
+  app.use(express.static(path.join(root, 'public')));
+  const server = await new Promise(resolve => {
+    const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
+  });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const documents = new Map();
+  for (const { route, file, draft } of SENIORS_PAGES) {
+    const response = await fetch(base + route, { redirect: 'manual' });
+    assert.equal(response.status, 200, route);
+    assert.match(response.headers.get('content-type'), /text\/html; charset=utf-8/);
+    assert.equal(response.headers.get('set-cookie'), null);
+    assert.equal(response.headers.get('x-robots-tag'), draft ? 'noindex, nofollow' : null);
+    assert.doesNotMatch(response.headers.get('content-security-policy'), /googletagmanager|sha256-/);
+    const html = await response.text();
+    documents.set(route, html);
+    assert.equal((html.match(/<h1\b/g) || []).length, 1, route);
+    assert.ok(html.includes(`rel="canonical" href="${ORIGIN}${route}"`), route);
+    assert.doesNotMatch(html, /<script\b|<iframe\b|<form\b|\bonclick=|https?:\/\/[^"]+\.(?:apk|exe|zip)/i);
+    const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+    assert.equal(ids.length, new Set(ids).size, route);
+    for (const alias of ['/' + file, '/site-vitrine/' + file, route + '/']) {
+      const redirected = await fetch(base + alias + '?source=meta', { redirect: 'manual' });
+      assert.equal(redirected.status, 301, alias);
+      assert.equal(redirected.headers.get('location'), route + '?source=meta', alias);
+    }
+    if (draft) assert.match(html, /name="robots" content="noindex, nofollow"/);
+  }
+  const fetched = new Map(documents);
+  for (const [route, html] of documents) {
+    for (const [, attribute, value] of html.matchAll(/\b(href|src)="([^"]+)"/g)) {
+      if (attribute === 'src') assert.ok(value.startsWith('/vhr-seniors/images/'), value);
+      if (!value.startsWith('/') && !value.startsWith('#')) continue;
+      const url = new URL(value, base + route);
+      if (!fetched.has(url.pathname)) {
+        const response = await fetch(base + url.pathname, { redirect: 'manual' });
+        assert.equal(response.status, 200, `${route}: ${value}`);
+        fetched.set(url.pathname, (response.headers.get('content-type') || '').includes('text/html') ? await response.text() : '');
+      }
+      if (url.hash) assert.ok(fetched.get(url.pathname).includes(`id="${url.hash.slice(1)}"`), `${route}: ${value}`);
+    }
+  }
+  for (const route of ['/vhr-seniors', '/vhr-seniors/en']) {
+    const html = documents.get(route);
+    assert.equal((html.match(/<button\b[^>]*\bdisabled\b/g) || []).length, 2, route);
+    assert.match(html, /hreflang="fr" href="https:\/\/www.vhr-dashboard-site.com\/vhr-seniors"/);
+    assert.match(html, /hreflang="en" href="https:\/\/www.vhr-dashboard-site.com\/vhr-seniors\/en"/);
+    assert.match(html, /1\.9\.8/);
+  }
+  assert.match(documents.get('/vhr-seniors/en'), /<html lang="en">/);
+  assert.match(documents.get('/vhr-seniors/en'), /Quest application is currently in French/);
+  const privacy = documents.get('/privacy-vhr-seniors');
+  assert.match(privacy, /SDK Meta Platform/);
+  assert.match(privacy, /WSS\/HTTPS avec TLS/);
+  assert.match(privacy, /VHR Seniors Officiel/);
+  assert.match(privacy, /id="signalements"/);
+  assert.doesNotMatch(privacy, /ne récupère pas l’identifiant de votre compte Meta|sans chiffrement applicatif TLS/);
+  assert.match(documents.get('/support-vhr-seniors'), /mailto:support@vhr-dashboard-site\.com\?subject=Signalement/);
+  for (const route of ['/vhr-seniors/.env', '/vhr-seniors/release.json', '/vhr-seniors/Installer.exe', '/vhr-seniors/Quest.apk']) {
+    assert.equal((await fetch(base + route)).status, 404, route);
+  }
+  const assets = fs.readdirSync(path.join(root, 'public', 'vhr-seniors'), { recursive: true, withFileTypes: true });
+  for (const entry of assets.filter(entry => entry.isFile())) {
+    assert.match(entry.name, /\.(?:css|png|jpg)$/, entry.name);
   }
 });
 

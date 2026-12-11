@@ -1,10 +1,72 @@
 # 📝 VHR DASHBOARD - Content Guidelines & Brand Voice
 
-## Politique de confidentialité VHR Seniors
+## Espace officiel VHR Seniors
 
-La page [VHR Seniors](site-vitrine/privacy-vhr-seniors.html) est servie à `/privacy-vhr-seniors` par [les routes publiques](services/seo.js) sur Express/Render. Les alias `.html` redirigent vers cette URL. Elle reste distincte de la politique VHR Dashboard et ne charge ni mesure d’audience ni chatbot.
+Sources préparées le 11 décembre 2026. La publication du site ne vaut pas soumission ou approbation Meta.
 
-Le texte décrit le fonctionnement local de Seniors 1.9.6, pas une future intégration des comptes ou abonnements Meta. Vérifier les données réellement traitées et mettre à jour la politique avant toute nouvelle collecte. Validation locale : `node --test tests/site-maintenance.test.cjs`. Après déploiement, vérifier l’accès public HTTPS sans connexion avant de renseigner l’URL dans Meta ; la réussite des tests locaux ne prouve pas sa publication.
+| URL canonique sur `https://www.vhr-dashboard-site.com` | Source | Statut |
+| --- | --- | --- |
+| `/vhr-seniors` | [Présentation FR](site-vitrine/vhr-seniors.html) | Nouvelle page |
+| `/vhr-seniors/en` | [Présentation EN](site-vitrine/vhr-seniors-en.html) | Nouvelle page ; le jeu reste en français |
+| `/support-vhr-seniors` | [Assistance](site-vitrine/support-vhr-seniors.html) | Nouvelle page ; procédure de signalement à valider |
+| `/privacy-vhr-seniors` | [Confidentialité](site-vitrine/privacy-vhr-seniors.html) | Adresse conservée, révision à valider |
+| `/terms-vhr-seniors` | [Conditions](site-vitrine/terms-vhr-seniors.html) | Projet visible comme tel, `noindex, nofollow`, hors sitemap |
+
+Les [routes publiques](services/seo.js) servent uniquement ces documents nommés. Les alias `.html`, `site-vitrine/*.html` et les barres finales redirigent vers les URL canoniques. Les pages Seniors sont volontairement séparées de `PUBLIC_PAGES`, qui active le GTM des pages Dashboard. Aucun script, formulaire, stockage navigateur, police distante, chatbot, publicité ou paiement n'est ajouté. Les pages restent lisibles sans JavaScript.
+
+La [feuille de style](public/vhr-seniors/seniors.css) et les images sont sous `public/vhr-seniors`, seul dossier d'actifs ajouté. Le serveur principal, les API, les comptes, les abonnements Dashboard, Stripe, la base de données, la CSP existante, Docker et Render restent inchangés. Ne jamais exposer la racine du projet Seniors ou un dossier Build via un middleware statique.
+
+### Provenance des contenus (sources Seniors en lecture seule)
+
+- Logo : `operator-bridge/public/images/presentation/logo.png`, copié sans modification. Ce n'est pas un logo recréé ni la jaquette illustrative générée.
+- Captures : `unity/Docs/Release-1.9.8/Captures-Windows-1.9.8`, sauf les vues de Saint-Malo et de la façade Saint-Jean provenant de `operator-bridge/public/images/presentation/{plage,lyon}.png`, également fournies dans le paquet officiel Windows code47. Images entières, redimensionnées à 1200 px et compressées en JPEG qualité 88, sans ajout visuel. Les provenances et la version Windows 1.9.8 sont indiquées : ne pas les présenter comme des captures Quest 1.9.17.
+- Correspondances Windows 1.9.8 : `02-lyon-place-saint-jean` → `lyon.jpg`, `05-foret-fontainebleau` → `franchard.jpg`, `07-montagne` → `montagne.jpg`, `08-village-rochetaillee` → `rochetaillee.jpg`, `09-bridge` → `bridge.jpg`, `10-paires-animaux` → `memoire.jpg`, `11-cinema` → `cinema.jpg`, `14-pilotage-joueur-pc-connecte` → `pilotage.jpg`, `15-boulanger-demarrage-solo` → `aventure.jpg`. Vues du pilotage : `lyon.png` → `saint-jean.jpg`, `plage.png` → `saint-malo.jpg`.
+- Lieux, compagnons et réglages audio : `operator-bridge/server.js:60` (catalogue et paramètres). Interface et contenus français : `unity/Assets/Scripts/VhrInGameMenu.cs:104`, `StreamingAssets/narration-text-fr.json:2`. Les deux langues du site ne promettent pas un jeu anglais.
+- Enquêtes actuelles : titres dans `operator-bridge/adventures/enquetes/{Boulanger,Saone,Navigateur,Franchard,Refuge}.json:4`. Les cinq fichiers ont le même SHA-256 que leurs équivalents du paquet officiel Windows code47 ; leur présence commerciale est ainsi vérifiée sans recompiler ni lancer les applications.
+- Meta : `unity/Assets/Scripts/VhrMetaSubscriptionAccess.cs:202` (habilitation, compte, achats), `:262` (droits et expiration), `:320` (offre et prix), `:346` (achat), `:381` (marqueur persistant). `VhrMetaSubscriptionConfig.cs` ne prouve ni le prix public ni l'essai réellement configuré chez Meta : aucun montant ni durée d'essai affiché.
+- Association et transport : `operator-bridge/server.js:21` et `:505`, `headset-auth.js`, `security.js` ; côté Quest `VhrSecureBridge.cs`, `VhrBridgeCredentials.cs`. Le guide `SECURITE.md` décrit aussi le modèle de confiance. La mention 1.9.6 « sans TLS » est remplacée.
+- Sauvegardes : `operator-bridge/server.js:36`, `adventure-save.js:6`, `unity/Assets/Scripts/VhrInGameAdventure.cs:197` et `:275`. L'édition officielle utilise par défaut `VHR Seniors Officiel`, pas seulement l'ancien dossier `VHR Seniors`.
+- Signalement : aucun branchement de signalement Meta identifié dans les scripts applicatifs examinés. Le site propose seulement un contact e-mail existant, sans prétendre implémenter l'API de signalement Meta ni une modération en temps réel. Faire confirmer les exigences du Store et le dispositif réel séparément, sans modifier l'application dans cette tâche.
+
+### Validations indispensables avant déploiement
+
+1. **Confidentialité** : confirmer l'identité du responsable, les bases légales, le prestataire de messagerie Namecheap déjà cité dans la politique publiée, les transferts, les accès et l'application effective des 12 mois de conservation du support. Définir la procédure, les destinataires et la conservation des signalements. Retirer l'encart de révision seulement après validation et dater la politique définitive.
+2. **Conditions** : confirmer les coordonnées reprises des mentions existantes, les licences collectives et droits par compte/casque, les garanties légales, la rétractation, la médiation et l'entrée en vigueur. Les mentions générales existantes comportent encore des champs d'hébergement à compléter par l'éditeur ; elles n'ont pas été modifiées dans cette tâche. Ne pas annoncer une conformité juridique ou une approbation Meta.
+3. **Boutique** : fournir et contrôler en navigation non connectée le vrai lien public Meta. Confirmer le tarif, la période, l'essai et les appareils compatibles dans la configuration commerciale, pas à partir d'un SKU ou de souvenirs. Remplacer les deux boutons Meta FR/EN seulement après ce contrôle. Ne pas utiliser un lien de canal privé ni un identifiant d'application comme preuve d'une fiche publique.
+4. **Captures** : confirmer que les illustrations historiques représentent convenablement le produit commercial ; idéalement fournir des captures actuelles du Quest et du pilotage officiel, sans noms de résidents ni informations de compte. Il manque notamment une capture commerciale dédiée de la salle de lumière ; elle est décrite sans image de substitution. Aucune recompilation Unity n'est nécessaire à la préparation du site.
+
+### Distribution Windows : volontairement fermée
+
+Le paquet local repéré est `Build/VHR-Seniors-1.9.17-Windows-OFFICIEL-code47`, avec installateur, jeu Windows et pilotage ; `release.json` indique `quest: null`. L'installateur a un statut Authenticode **NotSigned** au contrôle du 11 décembre 2026. Ce constat n'est pas une certification du contenu du paquet. Son guide indique que l'accès Premium au jeu Windows attend encore une habilitation Meta conforme.
+
+**Aucun exécutable, ZIP ou APK n'a été copié vers le site.** Les boutons Windows restent nativement désactivés, avec « Disponible prochainement ». Ne pas activer le téléchargement de cet ensemble comme s'il s'agissait déjà d'un installateur public validé du seul centre de pilotage.
+
+Avant activation :
+
+- faire approuver par l'éditeur le paquet commercial réellement destiné au public, ses droits, son installation et son identification/signature ; ne pas modifier/recompiler les applications dans le cadre du site ;
+- examiner la liste exacte des fichiers (liste d'autorisation), exclure DEV, APK, `DoNotShip`, sources et outils de développement inutiles, journaux, données de séances, médias personnels, `.env`, keystores et certificats/jetons privés ;
+- calculer le SHA-256 du fichier approuvé, documenter version et taille, contrôler le téléchargement puis le hash du fichier reçu ;
+- prévoir uniquement un fichier nommé sur l'hébergement existant, en HTTPS, avec téléchargement en pièce jointe et sans exposition d'un répertoire. Vérifier quota disque/bande passante existant ; ne pas souscrire un nouveau service ;
+- remplacer les boutons FR/EN par le lien réel et publier version, taille, empreinte et prérequis. Mettre à jour les tests qui exigent actuellement les boutons désactivés.
+
+### Contrôles et déploiement
+
+Commande ciblée : `node --test tests/site-maintenance.test.cjs tests/website-customer.test.cjs tests/runtime-policy.test.cjs`. Les tests HTTP chargent les routes publiques et la CSP dans un serveur éphémère, sans lancer la base, Stripe, les équipements ou le service Seniors.
+
+Résultats de préparation du 11 décembre 2026, avant publication Git/Render :
+
+- 22 tests ciblés réussis ; syntaxe de `services/seo.js` et `git diff --check` valides.
+- Navigateur : les cinq pages en 320, 768 et 1440 px (15 combinaisons) renvoient 200, sans débordement horizontal, image manquante, script, erreur JavaScript ou requête tierce. Bascule FR/EN, accès clavier au contenu et accordéons d'assistance vérifiés.
+- Contraste calculé des textes HTML sur leurs fonds CSS : minimum 5,64:1 sur les cinq pages, aucun échec aux seuils 4,5:1 (texte courant) / 3:1 (grand texte). Ce contrôle ciblé ne constitue pas une certification d'accessibilité.
+- Logo et onze captures optimisées : environ 1,8 Mo au total. Les sources des vues Saint-Jean/Saint-Malo correspondent aussi, par SHA-256, aux fichiers du paquet officiel.
+- Domaine existant : redirection HTTP vers HTTPS vérifiée, certificat accepté par curl sans désactiver la vérification. L'ancienne confidentialité renvoie 200 ; les quatre nouvelles URL renvoient encore 404 avant déploiement, comme attendu.
+- Liens externes Meta (aide et confidentialité), Microsoft WebView2 et CNIL : 200 après redirection éventuelle. Le lien Namecheap déjà publié renvoie 403 aux deux contrôles automatisés : accès à confirmer manuellement avec le prestataire, sans le présenter comme vérifié.
+
+Déployer uniquement les modifications Seniors (routes SEO, cinq documents HTML dont la politique existante, actifs, sitemap, tests et cette documentation) sur le dépôt web existant. **Ne pas inclure les fichiers de travail préexistants non liés.** Le `render.yaml` existant déploie automatiquement `main` ; un push peut donc publier immédiatement. La publication de ce lot conserve les encarts de validation et les boutons désactivés : elle ne vaut ni validation juridique ni ouverture des téléchargements. Aucun nouveau service, provisionnement ou examen Meta n'est requis pour ce déploiement web.
+
+Après les validations, utiliser le processus habituel du dépôt et de Render. Après déploiement, contrôler les cinq URL en HTTPS sans connexion, les statuts 200, le contenu attendu (pas seulement le statut), les liens et images, FR/EN, mobile/tablette/ordinateur, l'absence de traceurs Seniors et les redirections d'alias. La réussite des tests locaux ne prouve pas la publication. Pour le retour arrière, rétablir uniquement ce lot web via le processus normal du dépôt, en conservant l'URL historique de confidentialité.
+
+Si les conditions sont approuvées, retirer leurs avertissements de projet, leur méta `noindex`, le drapeau `draft` dans `SENIORS_PAGES`, ajouter leur URL au sitemap et adapter le test d'exclusion. Ne pas les rendre indexables avant validation.
 
 ## Brand Identity
 
