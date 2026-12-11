@@ -30,6 +30,12 @@ code { font-size: .9em; overflow-wrap: anywhere; }
 .skip { position: absolute; left: 1rem; top: -8rem; z-index: 10; padding: .8rem; background: white; }
 .skip:focus { top: .5rem; }
 .site-header { border-bottom: 1px solid var(--line); background: var(--paper); }
+.publisher-nav { background: #0b1220; color: #e8f1ff; }
+.publisher-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; padding-block: .4rem; font-size: .875rem; }
+.publisher-inner p { margin: 0; }
+.dashboard-link { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; color: white; font-weight: 650; text-decoration: none; }
+.dashboard-link:hover { text-decoration: underline; }
+.dashboard-link:focus-visible { outline-color: white; }
 .header-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1.4rem; padding-block: 1rem; }
 .brand { display: flex; align-items: center; gap: .8rem; text-decoration: none; color: var(--ink); font-size: 1.25rem; font-weight: 650; white-space: nowrap; }
 .brand img { width: 56px; height: 56px; }

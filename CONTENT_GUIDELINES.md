@@ -16,6 +16,19 @@ Les [routes publiques](services/seo.js) servent uniquement ces documents nommés
 
 La [feuille de style](public/vhr-seniors/seniors.css) et les images sont sous `public/vhr-seniors`, seul dossier d'actifs ajouté. Le serveur principal, les API, les comptes, les abonnements Dashboard, Stripe, la base de données, la CSP existante, Docker et Render restent inchangés. Ne jamais exposer la racine du projet Seniors ou un dossier Build via un middleware statique.
 
+### Navigation commune Dashboard / Seniors
+
+L'espace Seniors fait partie du site vitrine existant : ce n'est pas un deuxième site ou service Render.
+
+- Les neuf pages de navigation actives de la vitrine (accueil, fonctionnalités, tarifs, contact, conditions, mentions, deux guides et compte vitrine) affichent un lien natif **VHR Seniors** vers `/vhr-seniors`, mis en évidence après Accueil. Le menu reste visible et revient à la ligne sur mobile, sans dépendance JavaScript ni menu caché.
+- L'accueil présente les deux solutions distinctes du même éditeur **VHR Dashboard**, avec le véritable logo, une illustration et le bouton **Découvrir VHR Seniors**. Les parcours existants Dashboard ne sont pas remplacés.
+- Les cinq pages Seniors, dont la version anglaise, proposent **Retour à VHR Dashboard** dès l'en-tête et identifient le même éditeur. Les liens de retour pointent sur `/`, sur le même domaine. Les produits et abonnements restent distincts.
+- `public/vhr-seniors/images/presentation-1.9.17.jpg` est une déclinaison web de l'illustration universelle déjà livrée dans `Publication Meta - VHR Seniors/01 - Element universel/VHR-Seniors-Element-Universel-2560x1440.png` : JPEG 1200 × 675, qualité 88, sans recadrage. La composition utilise les rendus Unity réels `town-square.png`, `beach-promenade.png`, `forest-trail-eye.png` du contenu 1.9.17 et le logo officiel. Sa légende ne la présente pas comme une capture enregistrée dans un casque.
+
+Ce complément ne modifie que les documents et styles de la vitrine, cette illustration, le test de navigation et cette documentation. Aucun changement de route, d'API, de compte, de paiement, de base de données, de logiciel ou de configuration Render n'est nécessaire. Les anciennes copies `.clean.html` et `.bak` ne sont pas les pages canoniques et restent inchangées.
+
+Contrôle ciblé : `node --test tests/site-maintenance.test.cjs tests/website-customer.test.cjs tests/runtime-policy.test.cjs`. Vérifier aussi les liens du menu et du bouton d'accueil vers Seniors, puis le retour Dashboard, en 320, 768 et 1440 px. Après déploiement, vérifier ces mêmes parcours en HTTPS sur le domaine public ; un test local ne prouve pas la publication.
+
 ### Provenance des contenus (sources Seniors en lecture seule)
 
 - Logo : `operator-bridge/public/images/presentation/logo.png`, copié sans modification. Ce n'est pas un logo recréé ni la jaquette illustrative générée.

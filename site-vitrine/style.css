@@ -134,6 +134,132 @@ nav ul li a.cta-nav:hover {
   transform: translateY(-1px);
 }
 
+nav ul li a.nav-seniors {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid #edce86;
+  background: #edce86;
+  color: #193c37;
+  font-weight: 700;
+}
+
+nav ul li a.nav-seniors:hover,
+nav ul li a.nav-seniors:focus-visible {
+  background: #fff3ce;
+  color: #193c37;
+}
+
+nav ul li a.nav-seniors:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.seniors-teaser {
+  max-width: 1280px;
+  margin: 40px auto;
+  padding: 0 18px;
+  text-align: left;
+}
+
+.seniors-teaser-inner {
+  display: grid;
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+  gap: 36px;
+  align-items: center;
+  padding: clamp(20px, 4vw, 48px);
+  border: 1px solid #d8dfd6;
+  border-radius: 24px;
+  background: #faf8f2;
+  color: #193c37;
+}
+
+.seniors-teaser-brand {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.seniors-teaser-logo {
+  display: block;
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+}
+
+.seniors-teaser-eyebrow {
+  margin: 0 0 6px;
+  color: #24584b;
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.seniors-teaser h2 {
+  margin: 0;
+  color: #193c37;
+  font: 400 clamp(2rem, 3.5vw, 3rem)/1.15 Georgia, serif;
+}
+
+.seniors-teaser-copy > p {
+  margin: 0 0 18px;
+  line-height: 1.65;
+}
+
+.seniors-teaser-publisher {
+  padding-top: 18px;
+  border-top: 1px solid #d8dfd6;
+  color: #50605b;
+  font-size: .94rem;
+}
+
+.seniors-teaser-publisher strong {
+  display: block;
+  margin-bottom: 6px;
+  color: #193c37;
+}
+
+.seniors-teaser-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 52px;
+  max-width: 100%;
+  padding: 12px 20px;
+  border-radius: 8px;
+  background: #24584b;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.seniors-teaser-cta:hover,
+.seniors-teaser-cta:focus-visible {
+  background: #163e34;
+  color: #fff;
+}
+
+.seniors-teaser-media {
+  min-width: 0;
+  margin: 0;
+}
+
+.seniors-teaser-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+}
+
+.seniors-teaser-media figcaption {
+  margin-top: 12px;
+  color: #50605b;
+  font-size: .82rem;
+  line-height: 1.5;
+}
+
 .hero {
   text-align: center;
   padding: 60px 20px 30px 20px;
@@ -494,6 +620,16 @@ nav ul li a.cta-nav:hover {
 }
 
 @media (max-width: 900px) {
+  .seniors-teaser-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  header > nav ul {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
   .features-list,
   .download-demo-content,
   .testimonials-list,

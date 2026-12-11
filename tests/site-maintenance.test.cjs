@@ -191,6 +191,53 @@ test('Seniors pages work anonymously with local assets, valid links and no track
   }
 });
 
+test('showcase navigation connects both products and Seniors always links back to Dashboard', async t => {
+  const app = express();
+  installSeoRoutes(app, root);
+  app.use('/site-vitrine', express.static(path.join(root, 'site-vitrine')));
+  app.use(express.static(path.join(root, 'public')));
+  const server = await new Promise(resolve => {
+    const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
+  });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const headerOf = html => html.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)?.[1] || '';
+
+  for (const route of ['/', ...PUBLIC_PAGES.map(file => '/site-vitrine/' + file), '/site-vitrine/account.html']) {
+    const response = await fetch(base + route, { redirect: 'manual' });
+    assert.equal(response.status, 200, route);
+    assert.match(headerOf(await response.text()),
+      /<a href="\/vhr-seniors" class="nav-seniors">VHR Seniors<\/a>/, route);
+  }
+
+  const homepage = await (await fetch(base + '/')).text();
+  const teaser = homepage.match(/<section class="seniors-teaser"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(teaser, 'Homepage has a dedicated Seniors presentation');
+  assert.match(teaser, /id="seniors-teaser-title">VHR Seniors<\/h2>/);
+  assert.match(teaser, /Deux solutions distinctes, un même éditeur : VHR Dashboard/);
+  assert.match(teaser, /class="seniors-teaser-cta" href="\/vhr-seniors">Découvrir VHR Seniors/);
+  const images = [...teaser.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(images.length, 2, 'Official logo and representative illustration');
+  assert.ok(images.includes('/vhr-seniors/images/logo.png'));
+  for (const image of images) {
+    assert.ok(image.startsWith('/vhr-seniors/images/'), image);
+    const response = await fetch(base + image);
+    assert.equal(response.status, 200, image);
+    assert.match(response.headers.get('content-type'), /^image\//, image);
+  }
+  for (const { route } of SENIORS_PAGES) {
+    const response = await fetch(base + route, { redirect: 'manual' });
+    assert.equal(response.status, 200, route);
+    const header = headerOf(await response.text());
+    assert.match(header, /class="dashboard-link" href="\/"/, route);
+    assert.match(header, /(?:une solution de|a solution by) <strong>VHR Dashboard<\/strong>/, route);
+    const destination = header.match(/class="dashboard-link" href="([^"]+)"/)[1];
+    const dashboard = await fetch(new URL(destination, base + route), { redirect: 'manual' });
+    assert.equal(dashboard.status, 200, route);
+    assert.match(await dashboard.text(), /<h1>Gérez votre flotte VR/);
+  }
+});
+
 test('Google Tag Manager is allowed by the CSP on showcase pages only', async t => {
   const app = express();
   app.use(contentSecurityPolicy());
