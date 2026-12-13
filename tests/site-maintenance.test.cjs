@@ -9,6 +9,7 @@ const vm = require('node:vm');
 const express = require('express');
 const { installSeoRoutes, ORIGIN, PUBLIC_PAGES, SENIORS_PAGES } = require('../services/seo');
 const { contentSecurityPolicy, GTM_INLINE_SCRIPT_HASH } = require('../services/csp');
+const { installSeniorsDownloadRoute, DOWNLOAD_ROUTE } = require('../services/seniors-download');
 const fields = require('../services/subscription-fields');
 const { isRevokedAdminSession, INCIDENT_CUTOFF } = require('../services/admin-sessions');
 const root = path.join(__dirname, '..');
@@ -124,6 +125,10 @@ test('Seniors pages work anonymously with local assets, valid links and no track
   const app = express();
   app.use(contentSecurityPolicy());
   installSeoRoutes(app, root);
+  installSeniorsDownloadRoute(app, {
+    root,
+    authenticate: (_req, _res, _next, onUnauthorized) => onUnauthorized()
+  });
   app.use(express.static(path.join(root, 'public')));
   const server = await new Promise(resolve => {
     const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
@@ -158,6 +163,12 @@ test('Seniors pages work anonymously with local assets, valid links and no track
       if (attribute === 'src') assert.ok(value.startsWith('/vhr-seniors/images/'), value);
       if (!value.startsWith('/') && !value.startsWith('#')) continue;
       const url = new URL(value, base + route);
+      if (url.pathname === DOWNLOAD_ROUTE) {
+        const response = await fetch(base + url.pathname + url.search, { redirect: 'manual' });
+        assert.equal(response.status, 302);
+        assert.match(response.headers.get('location'), /^\/site-vitrine\/account\.html\?action=seniors_download&redirect=/);
+        continue;
+      }
       if (!fetched.has(url.pathname)) {
         const response = await fetch(base + url.pathname, { redirect: 'manual' });
         assert.equal(response.status, 200, `${route}: ${value}`);
@@ -168,10 +179,11 @@ test('Seniors pages work anonymously with local assets, valid links and no track
   }
   for (const route of ['/vhr-seniors', '/vhr-seniors/en']) {
     const html = documents.get(route);
-    assert.equal((html.match(/<button\b[^>]*\bdisabled\b/g) || []).length, 2, route);
+    assert.equal((html.match(/<button\b[^>]*\bdisabled\b/g) || []).length, 1, route);
     assert.match(html, /hreflang="fr" href="https:\/\/www.vhr-dashboard-site.com\/vhr-seniors"/);
     assert.match(html, /hreflang="en" href="https:\/\/www.vhr-dashboard-site.com\/vhr-seniors\/en"/);
-    assert.match(html, /1\.9\.8/);
+    assert.doesNotMatch(html, /1\.9\.\d+|\bDEV\b|\bbuilds?\b|verified in the sources|vérifiés dans les sources/i);
+    assert.match(html, /href="\/download\/vhr-seniors-pilotage/);
   }
   assert.match(documents.get('/vhr-seniors/en'), /<html lang="en">/);
   assert.match(documents.get('/vhr-seniors/en'), /Quest application is currently in French/);

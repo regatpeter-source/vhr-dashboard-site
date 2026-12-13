@@ -110,8 +110,16 @@
       const params = new URLSearchParams(window.location.search || '');
       const redir = params.get('redirect');
       // Accept only same-origin relative paths
-      if (redir && redir.startsWith('/')) return redir;
-    } catch (e) {}
+      if (redir && redir.startsWith('/')) {
+        const destination = new URL(redir, window.location.origin);
+        if (destination.origin === window.location.origin) {
+          return destination.pathname + destination.search + destination.hash;
+        }
+        console.warn('[redirect] Destination extérieure refusée');
+      }
+    } catch (e) {
+      console.warn('[redirect] Destination invalide', e);
+    }
     return null;
   })();
   const loggedInBox = document.getElementById('loggedInBox');
@@ -128,6 +136,13 @@
   let pendingVerificationEmail = '';
   let hasRedirected = false;
   let currentUser = null;
+  const seniorsReturn = /^\/vhr-seniors(?:\/en)?(?:[?#]|$)/.test(redirectParam || '');
+  if (seniorsReturn) {
+    const notice = document.getElementById('seniorsDownloadNotice');
+    const link = document.getElementById('seniorsReturnLink');
+    if (notice) notice.hidden = false;
+    if (link) link.href = redirectParam;
+  }
 
   function safeRedirect(target) {
     if (hasRedirected) return;
@@ -136,7 +151,7 @@
       // Injecter le token dans l'URL de redirection si disponible pour le transfert vers localhost/LAN
       const token = getStoredToken();
       let url = target;
-      if (token) {
+      if (token && !seniorsReturn) {
         try {
           const u = new URL(target, window.location.origin);
           if (!u.searchParams.get('token') && !u.searchParams.get('vhr_token')) {
@@ -356,6 +371,10 @@
         return;
       }
       loginMessage.textContent = 'Compte créé ✓ Vous êtes connecté(e).'; 
+      if (redirectParam) {
+        safeRedirect(redirectParam);
+        return;
+      }
       await loadMe(); 
       // Pour les admins éventuels, rediriger vers l’admin; sinon rester dans l’espace compte sécurisé
       const role = (res.user && res.user.role) || res.role || res.userRole || 'user';

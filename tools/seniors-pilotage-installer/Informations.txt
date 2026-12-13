@@ -1,0 +1,41 @@
+VHR Seniors - Centre de pilotage Windows
+Editeur : VHR Dashboard
+
+Installation du centre de pilotage uniquement : aucun jeu Windows, PC-VR ou
+APK Quest n'est installe. Le serveur local, Node.js, les dependances de
+production et les ressources du pilotage sont inclus.
+
+Windows 10 ou Windows 11, 64 bits, sont requis. Les installateurs Microsoft
+.NET Framework 4.8 et WebView2 Evergreen sont inclus pour les postes qui
+n'en disposent pas. Ces composants Microsoft restent soumis a leurs
+conditions d'utilisation :
+https://www.microsoft.com/legal/terms-of-use
+https://developer.microsoft.com/microsoft-edge/webview2/
+
+L'installation de .NET Framework, si necessaire, demande l'autorisation
+de l'administrateur Windows et peut necessiter un redemarrage. WebView2
+est un composant partage mis a jour par Microsoft. Ces composants ne
+sont pas supprimes lors de la desinstallation du centre de pilotage.
+
+L'installation est reservee au compte Windows courant. Elle cree un
+raccourci sur son bureau et dans son menu Demarrer.
+
+Les parametres, associations de casques, sauvegardes et medias personnels
+restent dans leurs emplacements existants, notamment :
+%LOCALAPPDATA%\VHR Seniors Officiel\Pilotage
+
+Ni les mises a jour ni la desinstallation ne suppriment ces donnees.
+Les fichiers personnels ajoutes au dossier d'installation sont egalement
+conserves. Utiliser le meme dossier pour les mises a jour et fermer les
+seances actives avant de continuer.
+
+Le centre de pilotage est gratuit. Les experiences Premium sur Quest
+restent soumises aux conditions d'abonnement gerees par Meta.
+
+Assistance : https://www.vhr-dashboard-site.com/support-vhr-seniors
+Contact : support@vhr-dashboard-site.com
+
+Les licences des composants redistribues se trouvent dans le dossier
+Licences. Aucune nouvelle regle de pare-feu n'est creee automatiquement.
+Utiliser uniquement un reseau prive de confiance et faire autoriser le
+service local par l'administrateur du reseau.

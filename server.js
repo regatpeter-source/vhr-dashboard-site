@@ -1879,6 +1879,10 @@ async function sendAccountConfirmationEmail(user, options = {}) {
 
 // ========== EXPLICIT ROUTES (must come BEFORE express.static middleware) ==========
 require('./services/seo').installSeoRoutes(app, __dirname);
+require('./services/seniors-download').installSeniorsDownloadRoute(app, {
+  root: __dirname,
+  authenticate: authMiddleware
+});
 
 // Serve launch-dashboard.html for 1-click launcher
 app.get('/launch-dashboard.html', (req, res) => {
@@ -4528,7 +4532,11 @@ function clearRunningAppState(serial, pkg) {
 }
 
 // --- Middleware de vérification du token ---
-async function authMiddleware(req, res, next) {
+async function authMiddleware(req, res, next, onUnauthorized = null) {
+  const reject = (status, payload) => {
+    if (status === 401 && onUnauthorized) return onUnauthorized();
+    return res.status(status).json(payload);
+  };
   // Accept token from querystring, Authorization header (Bearer), or cookie 'vhr_token'
   let token = null;
   const queryToken = (req.query && (req.query.token || req.query.vhr_token)) || null;
@@ -4539,22 +4547,22 @@ async function authMiddleware(req, res, next) {
   } else if (req.cookies && req.cookies.vhr_token) {
     token = req.cookies.vhr_token;
   }
-  if (!token) return res.status(401).json({ ok: false, error: 'Token manquant' });
+  if (!token) return reject(401, { ok: false, error: 'Token manquant' });
   try {
     const decoded = verifySessionToken(token);
     const username = String(decoded?.username || '').trim();
     if (!username) {
-      return res.status(401).json({ ok: false, error: 'Token invalide (utilisateur manquant)' });
+      return reject(401, { ok: false, error: 'Token invalide (utilisateur manquant)' });
     }
     const storedUser = await findUserByUsernameAsync(username);
     if (!storedUser) {
       if (isUsernameDeleted(username)) {
-        return res.status(403).json({ ok: false, error: 'Compte supprimé ou désactivé', code: 'account_deleted' });
+        return reject(403, { ok: false, error: 'Compte supprimé ou désactivé', code: 'account_deleted' });
       }
-      return res.status(401).json({ ok: false, error: 'Token invalide (utilisateur non trouvé)' });
+      return reject(401, { ok: false, error: 'Token invalide (utilisateur non trouvé)' });
     }
     if (isUserDeletedOrDisabled(storedUser)) {
-      return res.status(403).json({ ok: false, error: 'Compte supprimé ou désactivé', code: 'account_deleted' });
+      return reject(403, { ok: false, error: 'Compte supprimé ou désactivé', code: 'account_deleted' });
     }
     const elevated = elevateAdminIfAllowlisted(storedUser);
     if (elevated && elevated.emailVerified === undefined) {
@@ -4566,7 +4574,7 @@ async function authMiddleware(req, res, next) {
       .catch(e => console.warn('[auth] unable to record activity:', e && e.message ? e.message : e));
     next();
   } catch (e) {
-    return res.status(401).json({ ok: false, error: 'Token invalide' });
+    return reject(401, { ok: false, error: 'Token invalide' });
   }
 }
 
