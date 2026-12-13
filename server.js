@@ -1879,10 +1879,7 @@ async function sendAccountConfirmationEmail(user, options = {}) {
 
 // ========== EXPLICIT ROUTES (must come BEFORE express.static middleware) ==========
 require('./services/seo').installSeoRoutes(app, __dirname);
-require('./services/seniors-download').installSeniorsDownloadRoute(app, {
-  root: __dirname,
-  authenticate: authMiddleware
-});
+require('./services/seniors-download').installSeniorsDownloadRoute(app);
 
 // Serve launch-dashboard.html for 1-click launcher
 app.get('/launch-dashboard.html', (req, res) => {

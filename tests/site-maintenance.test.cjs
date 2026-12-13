@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const express = require('express');
 const { installSeoRoutes, ORIGIN, PUBLIC_PAGES, SENIORS_PAGES } = require('../services/seo');
 const { contentSecurityPolicy, GTM_INLINE_SCRIPT_HASH } = require('../services/csp');
-const { installSeniorsDownloadRoute, DOWNLOAD_ROUTE } = require('../services/seniors-download');
+const { installSeniorsDownloadRoute, DOWNLOAD_ROUTE, INSTALLER_URL } = require('../services/seniors-download');
 const fields = require('../services/subscription-fields');
 const { isRevokedAdminSession, INCIDENT_CUTOFF } = require('../services/admin-sessions');
 const root = path.join(__dirname, '..');
@@ -125,10 +125,7 @@ test('Seniors pages work anonymously with local assets, valid links and no track
   const app = express();
   app.use(contentSecurityPolicy());
   installSeoRoutes(app, root);
-  installSeniorsDownloadRoute(app, {
-    root,
-    authenticate: (_req, _res, _next, onUnauthorized) => onUnauthorized()
-  });
+  installSeniorsDownloadRoute(app);
   app.use(express.static(path.join(root, 'public')));
   const server = await new Promise(resolve => {
     const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
@@ -166,7 +163,7 @@ test('Seniors pages work anonymously with local assets, valid links and no track
       if (url.pathname === DOWNLOAD_ROUTE) {
         const response = await fetch(base + url.pathname + url.search, { redirect: 'manual' });
         assert.equal(response.status, 302);
-        assert.match(response.headers.get('location'), /^\/site-vitrine\/account\.html\?action=seniors_download&redirect=/);
+        assert.equal(response.headers.get('location'), INSTALLER_URL);
         continue;
       }
       if (!fetched.has(url.pathname)) {
@@ -187,6 +184,8 @@ test('Seniors pages work anonymously with local assets, valid links and no track
   }
   assert.match(documents.get('/vhr-seniors/en'), /<html lang="en">/);
   assert.match(documents.get('/vhr-seniors/en'), /Quest application is currently in French/);
+  assert.match(documents.get('/vhr-seniors'), /Téléchargement gratuit et sans connexion/);
+  assert.match(documents.get('/vhr-seniors/en'), /Free download .* No account or sign-in required/);
   const privacy = documents.get('/privacy-vhr-seniors');
   assert.match(privacy, /SDK Meta Platform/);
   assert.match(privacy, /WSS\/HTTPS avec TLS/);

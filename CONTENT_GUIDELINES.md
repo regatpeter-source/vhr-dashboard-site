@@ -48,7 +48,7 @@ Contrôle ciblé : `node --test tests/site-maintenance.test.cjs tests/website-cu
 3. **Boutique** : fournir et contrôler en navigation non connectée le vrai lien public Meta. Confirmer le tarif, la période, l'essai et les appareils compatibles dans la configuration commerciale, pas à partir d'un SKU ou de souvenirs. Remplacer les deux boutons Meta FR/EN seulement après ce contrôle. Ne pas utiliser un lien de canal privé ni un identifiant d'application comme preuve d'une fiche publique.
 4. **Captures** : confirmer que les illustrations historiques représentent convenablement le produit commercial ; idéalement fournir des captures actuelles du Quest et du pilotage officiel, sans noms de résidents ni informations de compte. Il manque notamment une capture commerciale dédiée de la salle de lumière ; elle est décrite sans image de substitution. Aucune recompilation Unity n'est nécessaire à la préparation du site.
 
-### Distribution Windows : préparation locale, publication soumise à validation
+### Distribution Windows : téléchargement public durable
 
 Le nouvel installateur autonome est construit par [Build-Installer.ps1](tools/seniors-pilotage-installer/Build-Installer.ps1) à partir du paquet local officiel `VHR-Seniors-1.9.17-Windows-OFFICIEL-code47`. Les 106 fichiers commerciaux nécessaires sont copiés et contrôlés par SHA-256, sans recompilation du pilotage ou du jeu. L'ancien installateur imposant le jeu, `Jouer`, les APK et les données utilisateur ne sont pas distribués. Seuls l'enveloppe NSIS et son auxiliaire de maintenance sont compilés.
 
@@ -58,23 +58,26 @@ Le dossier stable par défaut est `%LOCALAPPDATA%\Programs\VHR Seniors Centre de
 
 Le contrôle local du 13 décembre 2026 constate **NotSigned** pour le pilotage, l'ancien installateur, le jeu Windows et le nouvel installateur. Node.js est signé par OpenJS Foundation ; les composants Microsoft vérifiés sont valides. Le ZIP n'est pas un exécutable Authenticode. L'identité exacte du fichier actuellement téléversé chez Meta reste à confirmer : ne pas confondre un paquet local avec une preuve de soumission.
 
-#### Téléchargement protégé, sans abonnement Dashboard
+#### Téléchargement gratuit, sans compte
 
-- `/download/vhr-seniors-pilotage` réutilise `authMiddleware`, ses JWT, ses cookies et sa vérification des comptes supprimés/désactivés. **Ne pas ajouter `requireDashboardAccess`** : un compte gratuit, même avec essai Dashboard expiré, doit être accepté.
-- Visiteur sans session ou session expirée : redirection vers la page de compte existante avec retour `/vhr-seniors#pilotage` (ou `/vhr-seniors/en#control-centre`). La confirmation d'e-mail existante reste obligatoire lorsqu'elle est demandée ; l'inscription ne doit pas remplacer ce retour par la page d'accueil du compte.
-- Aucun jeton n'est ajouté à l'URL publique Seniors. La page de présentation reste publique, sans nouveau système de comptes ni paiement.
-- La réponse est une pièce jointe avec `Cache-Control: private, no-store`. Aucun lien public direct, redirection vers une release publique ou dossier statique ne doit exposer l'exécutable.
-- Le serveur lit `VHR_SENIORS_INSTALLER_PATH`, ou, par défaut, `private-downloads/vhr-seniors/VHR-Seniors-Centre-Pilotage-Setup-1.9.17.exe`. Ce dossier est ignoré par Git, hors des répertoires statiques. Un fichier absent produit une erreur explicite 503 après authentification.
+La demande du 13 décembre 2026 rend explicitement ce téléchargement public, sans connexion. Elle remplace la restriction précédente aux comptes Dashboard.
 
-**Avant tout push/déploiement**, faire approuver l'installateur et son statut de signature par l'éditeur. Préparer son emplacement privé durable sur l'infrastructure existante et contrôler taille, SHA-256, quotas et accès anonyme. Le manifeste Render actuel ne déclare pas de disque persistant : une simple copie dans le système de fichiers éphémère ne suffit pas pour les redéploiements. Confirmer un stockage privé persistant déjà disponible ou une livraison privée dans l'image de déploiement, sans achat ni nouvel hébergement. Ne pas placer le binaire dans une release GitHub publique pour contourner ce prérequis.
+- `/download/vhr-seniors-pilotage` renvoie une redirection 302 vers l'asset versionné `https://github.com/regatpeter-source/vhr-dashboard-site/releases/download/vhr-seniors-pilotage-1.9.17/VHR-Seniors-Centre-Pilotage-Setup-1.9.17.exe`. Aucun JWT, compte ou abonnement n'est consulté. Les autres routes Dashboard conservent leur authentification.
+- Le fichier n'est plus recherché dans le conteneur Render. L'ancien défaut était `/usr/src/app/private-downloads/vhr-seniors/VHR-Seniors-Centre-Pilotage-Setup-1.9.17.exe`, absent de l'image Docker car non versionné. `VHR_SENIORS_INSTALLER_PATH` n'est plus utilisé pour cette route.
+- Le stockage GitHub Releases du dépôt existant conserve le fichier indépendamment des redéploiements Render. Aucun disque Render, abonnement ou service Azure supplémentaire n'est nécessaire. Ne pas supprimer ni remplacer cet asset versionné lors d'un déploiement.
+- La redirection utilise `Cache-Control: no-store` et `Referrer-Policy: no-referrer`. Les paramètres de requête et les jetons ne sont pas transmis à GitHub.
+- Publier les releases Seniors avec `make_latest: false` : elles ne doivent pas remplacer la dernière release VHR Dashboard utilisée par ses téléchargements existants.
+- Fichier officiel inchangé : **522 461 659 octets**, SHA-256 **F5528CD6C7F63D02492404C05103EBB52D5B247F953382C162EB88DDA9B68223**. Le fichier `.sha256` joint à la release permet de vérifier le téléchargement. Le nouvel installateur reste non signé ; la validation Azure en cours ne bloque pas cette distribution et sa configuration n'est pas modifiée.
 
-L'installateur et ce lot web ne sont **pas publiés**. Les nouveaux liens sont préparés localement ; les boutons Meta restent désactivés tant que la fiche publique n'est pas confirmée. Les images du site sont inchangées ; leur provenance reste documentée ici, mais leurs légendes publiques ne contiennent plus de versions ni de commentaires de fabrication.
+Avant de changer le lien versionné, publier et vérifier l'asset correspondant. Après déploiement, télécharger le fichier complet depuis l'URL du site sans cookie ni authentification et comparer sa taille et son SHA-256 ; un simple statut 302 ne prouve pas la disponibilité du fichier.
+
+Les boutons Meta restent désactivés tant que la fiche publique n'est pas confirmée. Les images du site sont inchangées ; leur provenance reste documentée ici, mais leurs légendes publiques ne contiennent plus de versions ni de commentaires de fabrication.
 
 Le test [Test-Installer.ps1](tools/seniors-pilotage-installer/Test-Installer.ps1) exige un dossier temporaire neuf et l'absence des raccourcis/entrée de ce produit. Il crée puis supprime ces éléments : obtenir l'accord de l'utilisateur avant de l'exécuter sur sa machine. Il vérifie installation, 110 fichiers, raccourcis, serveur officiel isolé en boucle locale, réinstallation, conservation des données et désinstallation. Il exige les prérequis déjà présents ; il ne valide pas leur installation sur une machine vierge.
 
 ### Contrôles et déploiement
 
-Commande ciblée : `node --test tests/seniors-download.test.cjs tests/site-maintenance.test.cjs tests/website-customer.test.cjs tests/runtime-policy.test.cjs`. Les tests HTTP chargent les routes publiques, l'authentification existante et la CSP dans un serveur éphémère, avec des comptes de test en mémoire, sans lancer la base, Stripe ou les équipements. Ils couvrent visiteurs, comptes gratuits/payants, sessions expirées, accès direct, requêtes HEAD/Range et comptes désactivés.
+Commande ciblée : `node --test tests/seniors-download.test.cjs tests/site-maintenance.test.cjs tests/website-customer.test.cjs tests/runtime-policy.test.cjs`. Les tests HTTP chargent les routes publiques, l'authentification existante et la CSP dans un serveur éphémère, avec des comptes de test en mémoire, sans lancer la base, Stripe ou les équipements. Ils vérifient le téléchargement public sans fichier local, même avec une session expirée, les requêtes HEAD/Range, l'absence de transmission des jetons et le maintien des contrôles d'accès des autres routes.
 
 Résultats de préparation du 11 décembre 2026, avant publication Git/Render :
 
@@ -85,7 +88,7 @@ Résultats de préparation du 11 décembre 2026, avant publication Git/Render :
 - Domaine existant : redirection HTTP vers HTTPS vérifiée, certificat accepté par curl sans désactiver la vérification. L'ancienne confidentialité renvoie 200 ; les quatre nouvelles URL renvoient encore 404 avant déploiement, comme attendu.
 - Liens externes Meta (aide et confidentialité), Microsoft WebView2 et CNIL : 200 après redirection éventuelle. Le lien Namecheap déjà publié renvoie 403 aux deux contrôles automatisés : accès à confirmer manuellement avec le prestataire, sans le présenter comme vérifié.
 
-Déployer uniquement les modifications Seniors autorisées sur le dépôt web existant. **Ne pas inclure les fichiers de travail préexistants non liés.** Le `render.yaml` existant déploie automatiquement `main` ; un push peut donc publier immédiatement. Le lot de téléchargement du 13 décembre reste soumis à l'accord de l'éditeur et à la disponibilité privée de l'installateur. Il conserve les encarts de validation juridique et le bouton Meta désactivé ; aucune approbation de Meta n'est revendiquée.
+Déployer uniquement les modifications Seniors autorisées sur le dépôt web existant. **Ne pas inclure les fichiers de travail préexistants non liés.** Le `render.yaml` existant déploie automatiquement `main` ; un push peut donc publier immédiatement. La correction du téléchargement public est autorisée par la demande du 13 décembre. Elle conserve les encarts de validation juridique et le bouton Meta désactivé ; aucune approbation de Meta n'est revendiquée.
 
 Après les validations, utiliser le processus habituel du dépôt et de Render. Après déploiement, contrôler les cinq URL en HTTPS sans connexion, les statuts 200, le contenu attendu (pas seulement le statut), les liens et images, FR/EN, mobile/tablette/ordinateur, l'absence de traceurs Seniors et les redirections d'alias. La réussite des tests locaux ne prouve pas la publication. Pour le retour arrière, rétablir uniquement ce lot web via le processus normal du dépôt, en conservant l'URL historique de confidentialité.
 
