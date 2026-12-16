@@ -65,7 +65,7 @@
 
     <section aria-labelledby="user-id">
       <h2 id="user-id">2. Identifiant utilisateur Meta (USER_ID)</h2>
-      <p><strong>Donnée concernée :</strong> l’identifiant numérique de votre compte Meta, fourni par le SDK Meta Platform après la vérification des droits d’accès. VHR Seniors n’obtient pas votre nom d’utilisateur Meta, votre nom affiché, votre photo de profil, votre adresse e-mail, vos amis, votre âge ni votre tranche d’âge.</p>
+      <p><strong>Donnée concernée :</strong> Après vérification des droits d’accès, le jeu utilise uniquement l’identifiant numérique Meta propre à cette application (USER_ID) dans la réponse du SDK Meta Platform. Cette réponse peut aussi contenir votre alias et l’URL de votre photo de profil. Le jeu ne les exploite pas, ne les sauvegarde pas et ne les transmet pas. Il ne demande ni votre adresse e-mail, ni votre liste d’amis, ni votre âge ou votre tranche d’âge à Meta.</p>
       <p><strong>Finalités, exclusivement :</strong></p>
       <ul>
         <li>vérifier qu’un compte Meta est bien connecté avant d’autoriser l’accès ;</li>
@@ -247,7 +247,7 @@
 
     <section aria-labelledby="en-user-id">
       <h2 id="en-user-id">2. Meta user ID (USER_ID)</h2>
-      <p><strong>Data concerned:</strong> the numeric identifier of your Meta account, provided by the Meta Platform SDK after the entitlement check. VHR Seniors does not obtain your Meta username, display name, profile picture, email address, friends, age or age group.</p>
+      <p><strong>Data concerned:</strong> After the entitlement check, the game uses only the numeric Meta user ID specific to this app (USER_ID) from the Meta Platform SDK response. The response may also include your alias and profile picture URL. The game does not use, save or forward them. It does not request your email address, friends list, age or age group from Meta.</p>
       <p><strong>Purposes, exclusively:</strong></p>
       <ul>
         <li>confirming that a Meta account is signed in before granting access;</li>
