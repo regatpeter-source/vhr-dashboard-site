@@ -1,5 +1,44 @@
 # 🚀 Guide de lancement du Dashboard VHR en local
 
+## Installation des APK avec VHR Dashboard 1.0.6 pour Windows
+
+Fermer VHR Dashboard et télécharger [l'installateur Windows signé](https://www.vhr-dashboard-site.com/download/client-full).
+Vérifier la signature puis exécuter `VHR.Dashboard.Setup.1.0.6.exe` dans le dossier
+habituel sans désinstaller l'ancienne version. Le profil utilisateur et le port
+par défaut (`localhost:3000`) restent identiques.
+
+1. Connecter le Quest en USB avec le mode développeur
+   actif, le déverrouiller et accepter le débogage USB. Dans PowerShell, depuis
+   le dossier d'installation, vérifier `.\resources\platform-tools\adb.exe devices -l` :
+   le casque choisi doit être en état `device`, pas `offline` ni `unauthorized`.
+2. Ouvrir VHR Dashboard et se connecter avec son compte habituel. Vérifier sur le PC
+   et dans le casque l'espace disponible pour le transfert et l'installation.
+   Les chiffres de stockage de la boîte de dialogue ne sont pas mesurés.
+3. Sur **un seul casque de test**, ouvrir **Stockage → Uploader APK** et choisir
+   le fichier `.apk` original (8 Gio maximum, pas un lot de fichiers fractionnés).
+   Attendre la vérification de taille sur le casque avant **Installer APK**.
+   Le pourcentage mesure les octets transférés ; pendant l'installation, Android
+   ne fournit pas de pourcentage. Seul `Success` de `pm install -r` confirme le succès.
+4. Vérifier le paquet Android indiqué par Meta, avant et après l'essai :
+   `.\resources\platform-tools\adb.exe -s SERIAL shell dumpsys package NOM_DU_PAQUET | Select-String 'versionCode=|versionName=|lastUpdateTime='`.
+   Remplacer `SERIAL` et `NOM_DU_PAQUET`. Pour VHR Seniors, contrôler `49` et
+   `1.9.17`, puis lancer l'application et vérifier les données existantes.
+   En cas de signature incompatible, ne pas désinstaller ni effacer les données.
+5. Après validation USB, tester la reconnexion Wi-Fi, le lancement et l'arrêt,
+   la vidéo et la voix. Avec plusieurs casques locaux, cocher les destinataires
+   puis utiliser **Choisir et installer une APK sur les casques cochés**.
+   Contrôler chaque résultat. Ne pas sélectionner deux connexions du même casque.
+
+### Vérification avant livraison
+
+Vérifier **le paquet à livrer**, pas seulement son numéro de version :
+comparer `resources\app.asar` à celui testé et contrôler que le serveur embarqué
+répond aux deux POST `/api/upload-dev-game` et `/api/install-dev-game`
+par **401 sans session** et non 404. Le premier reçoit le fichier binaire
+`application/vnd.android.package-archive` avec `?serial=…`, le second le JSON
+`{"serial":"…"}`. L'en-tête `Accept: application/x-ndjson` active le suivi ;
+la dernière ligne porte le résultat. Sans cet en-tête, la réponse reste en JSON.
+
 ## Vue d'ensemble
 
 Pour faciliter l'accès au **VHR Dashboard**, nous proposons un launcher PowerShell qui automatise complètement le processus de téléchargement, extraction et lancement du dashboard en un seul clic.

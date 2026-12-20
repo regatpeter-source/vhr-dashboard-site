@@ -6,7 +6,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const express = require('express');
 const access = require('../dist-client/services/account-access');
+const { mountHeadsetApk, APK_TYPE } = require('../dist-client/services/headset-apk');
 
 test('website and packaged desktop use identical customer validation and payment policies', () => {
   assert.equal(
@@ -34,6 +36,103 @@ test('disabled desktop identities are recognized independently of token claims',
     assert.equal(access.isDisabled(user), true);
   }
   assert.equal(access.isDisabled({ status: 'active' }), false);
+});
+
+async function apkServer(t, adb) {
+  const app = express();
+  app.use(express.json());
+  mountHeadsetApk(app, (req, res, next) => {
+    req.user = { username: 'fixture' };
+    next();
+  }, (_req, _res, next) => next(), adb);
+  const server = await new Promise(resolve => {
+    const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
+  });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  return (route, body, type = 'application/json', accept = 'application/json') =>
+    fetch(`http://127.0.0.1:${server.address().port}/api/${route}`, {
+      method: 'POST', headers: { 'Content-Type': type, accept }, body
+    });
+}
+
+test('APK upload checks the selected Wi-Fi target and remote size before pm install -r confirms success', async t => {
+  const serial = '192.0.2.1:5555';
+  const apk = Buffer.from('PK\x03\x04fixture');
+  let remote, partial;
+  const commands = [];
+  const post = await apkServer(t, async (target, args) => {
+    if (args[0] === 'devices') return { stdout: `USB\tdevice\n${serial}\tdevice\n` };
+    commands.push([target, ...args]);
+    if (args[0] === 'push') {
+      assert.deepEqual(fs.readFileSync(args[1]), apk);
+      partial = args[2];
+    }
+    if (args[1] === 'stat') return { stdout: String(apk.length) };
+    if (args[1] === 'mv') remote = args[3];
+    if (args[1] === 'ls') return { stdout: path.posix.basename(remote) };
+    if (args[1] === 'pm') return { stdout: 'Success\r\n', stderr: '' };
+    return { stdout: '' };
+  });
+  const stream = 'application/x-ndjson';
+  const upload = await post(`upload-dev-game?serial=${encodeURIComponent(serial)}`, apk, APK_TYPE, stream);
+  assert.deepEqual((await upload.text()).trim().split('\n').map(line => JSON.parse(line)), [
+    { stage: 'push', bytes: 0 }, { ok: true, bytes: apk.length }
+  ]);
+  const install = await post('install-dev-game', JSON.stringify({ serial }), 'application/json', stream);
+  assert.deepEqual((await install.text()).trim().split('\n').map(line => JSON.parse(line)), [
+    { stage: 'install' }, { ok: true, confirmed: true }
+  ]);
+  assert.ok(commands.every(([id]) => id === serial));
+  assert.deepEqual(commands.slice(1), [
+    [serial, 'shell', 'stat', '-c', '%s', partial],
+    [serial, 'shell', 'mv', partial, remote],
+    [serial, 'shell', 'ls', '/data/local/tmp'],
+    [serial, 'shell', 'pm', 'install', '-r', remote],
+    [serial, 'shell', 'rm', '-f', remote]
+  ]);
+});
+
+test('APK install never retries or uninstalls on signature conflict or missing ADB confirmation', async t => {
+  const commands = [];
+  let remote;
+  const post = await apkServer(t, async (_serial, args) => {
+    if (args[0] === 'devices') return { stdout: 'USB\tdevice\n' };
+    if (args[1] === 'stat') return { stdout: '4' };
+    if (args[1] === 'mv') remote = args[3];
+    if (args[1] === 'ls') return { stdout: path.posix.basename(remote) };
+    if (remote && args[1] !== 'mv') {
+      commands.push(args);
+      if (commands.length === 1) {
+        throw Object.assign(new Error('adb exited with code 1'), { stdout: 'Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]' });
+      }
+    }
+    return { stdout: '' };
+  });
+  assert.equal((await post('upload-dev-game?serial=USB', 'PK\x03\x04', APK_TYPE)).status, 200);
+  for (const message of [/Signature Android incompatible/, /non confirmée/]) {
+    const install = await post('install-dev-game', JSON.stringify({ serial: 'USB' }));
+    assert.equal(install.status, 502);
+    assert.match((await install.json()).error, message);
+  }
+  assert.deepEqual(commands, Array(2).fill(['shell', 'pm', 'install', '-r', remote]));
+});
+
+test('APK upload rejects unauthorized devices and truncated transfers without targeting another headset', async t => {
+  const commands = [];
+  const post = await apkServer(t, async (serial, args) => {
+    if (args[0] === 'devices') return { stdout: 'USB\tunauthorized\nOTHER\tdevice\n' };
+    commands.push([serial, ...args]);
+    return { stdout: '2' };
+  });
+  const denied = await post('upload-dev-game?serial=USB', 'PK\x03\x04', APK_TYPE);
+  assert.equal(denied.status, 409);
+  assert.match((await denied.json()).error, /débogage USB/);
+  assert.equal(commands.length, 0);
+  const partial = await post('upload-dev-game?serial=OTHER', 'PK\x03\x04', APK_TYPE);
+  assert.equal(partial.status, 502);
+  assert.match((await partial.json()).error, /incomplet/);
+  assert.deepEqual(commands.at(-1), ['OTHER', 'shell', 'rm', '-f', commands[0][3]]);
+  assert.equal(commands.length, 3);
 });
 
 test('installed SQLite adapter preserves credentials, identity, metadata and subscription references', () => {

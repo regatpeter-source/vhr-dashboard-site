@@ -2096,7 +2096,7 @@ app.get('/VHR-Dashboard-Portable.zip', (req, res) => {
 // Adresse permanente de l'installateur Windows signé.
 app.get('/download/client-full', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  return res.redirect(302, 'https://github.com/regatpeter-source/vhr-dashboard-site/releases/download/v1.0.5-client-signed/VHR.Dashboard.Setup.1.0.5.exe');
+  return res.redirect(302, 'https://github.com/regatpeter-source/vhr-dashboard-site/releases/download/v1.0.6-client-signed/VHR.Dashboard.Setup.1.0.6.exe');
 });
 
 // Download VHR Voice APK for Quest background audio

@@ -2944,6 +2944,7 @@ let socketConnected = false;
 let pollingFallbackInterval = null;
 let offlineToastShown = false;
 const API_TIMEOUT_MS = 15000; // 15s timeout for HTTP requests to avoid false timeouts on slow links
+const APK_INSTALL_TIMEOUT = 17 * 60 * 1000;
 let offlineReasons = new Set();
 let offlineBannerEl = null;
 let isLoadingDevices = false;
@@ -3436,11 +3437,12 @@ function sendSessionApiRequest({ targetUser, path, opts }) {
 	}
 	const requestId = `sess_${Date.now()}_${sessionRequestCounter++}`;
 	const options = buildSessionApiRequestOptions(opts || {});
+	if (path === '/api/install-dev-game') options.timeout = APK_INSTALL_TIMEOUT;
 	return new Promise((resolve) => {
 		const timeoutId = setTimeout(() => {
 			pendingSessionRequests.delete(requestId);
 			resolve({ ok: false, error: 'timeout', timeout: true });
-		}, SESSION_API_TIMEOUT_MS);
+		}, options.timeout || SESSION_API_TIMEOUT_MS);
 		pendingSessionRequests.set(requestId, { resolve, timeoutId });
 		socket.emit('session-action', {
 			action: 'session-api-request',
@@ -3544,6 +3546,8 @@ async function api(path, opts = {}) {
 			};
 			}
 		}
+
+		if (opts.onApkProgress) return await requestApk(path, opts);
 
 		// Timeout support
 		const controller = new AbortController();
@@ -5306,6 +5310,7 @@ window.showMissingAppDialog = function(pkg, missingSerials) {
 			<button onclick='installDevGameOnHeadsets(${serialsJson})' style='background:#9b59b6;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-size:12px;'>📦 Installer APK sur ces casques</button>
 		</div>
 		<div style='display:flex;flex-direction:column;gap:8px;'>${rows}</div>
+		<div id="apkProgress" role="status"></div>
 		<p style='color:#95a5a6;font-size:12px;margin-top:12px;'>Installez l'app sur les casques manquants (APK) puis relancez.</p>
 	`;
 	showModal(html);
@@ -5848,7 +5853,7 @@ window.showStorageDialog = function(device) {
 				
 				<div style='background:#2c3e50;padding:16px;border-radius:8px;margin-bottom:16px;border-left:4px solid #e74c3c;'>
 					<h4 style='margin-top:0;margin-bottom:12px;color:#fff;'>📦 Installer des jeux développeur</h4>
-					<p style='margin:0 0 12px 0;font-size:12px;color:#ecf0f1;'>Téléchargez et installez des APK directement sur votre casque Meta Quest depuis votre PC.</p>
+					<p style='margin:0 0 12px 0;font-size:12px;color:#ecf0f1;'>APK unique (8 Gio maximum). Mise à jour sans désinstallation si les signatures sont compatibles.</p>
 					<div style='display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;'>
 						<button onclick='uploadDevGameToHeadset("${device.serial}", "${device.name}")' ${uploadDisabled} style='${uploadStyle}'>
 							📤 Uploader APK
@@ -5858,6 +5863,8 @@ window.showStorageDialog = function(device) {
 						</button>
 					</div>
 					${uploadNotice}
+					<div id="apkTargets"></div>
+					<div id="apkProgress" role="status"></div>
 					<div style='font-size:12px;color:#ecf0f1;background:#1a1d24;padding:12px;border-radius:6px;'>
 						<strong>📋 Étapes:</strong>
 						<ol style='margin:8px 0;padding-left:20px;'>
@@ -5873,6 +5880,25 @@ window.showStorageDialog = function(device) {
 		`;
 		
 		showModal(storageHTML);
+		const localTargets = devices.filter(d => d.serial && !isRelayDevice(d) && !isRemoteSessionSerial(d.serial)
+			&& (d.status === 'device' || d.status === 'streaming'));
+		if (!isRemoteDevice && localTargets.length > 1) {
+			const targets = document.getElementById('apkTargets');
+			for (const target of localTargets) {
+				const label = document.createElement('label');
+				const box = document.createElement('input');
+				box.type = 'checkbox';
+				box.className = 'app-target-checkbox';
+				box.dataset.serial = target.serial;
+				box.checked = target.serial === device.serial;
+				label.append(box, ` ${target.name || target.serial} `);
+				targets.append(label);
+			}
+			const button = document.createElement('button');
+			button.textContent = 'Choisir et installer une APK sur les casques cochés';
+			button.onclick = () => installDevGameOnHeadsets(getSelectedAppTargets());
+			targets.append(button);
+		}
 		
 	} catch (error) {
 		console.error('[storage dialog]', error);
@@ -5880,153 +5906,124 @@ window.showStorageDialog = function(device) {
 	}
 };
 
-window.uploadDevGameToHeadset = async function(serial, deviceName) {
-	if (isRemoteSessionSerial(serial)) {
-		showToast('❌ Upload APK non disponible pour un casque distant', 'error');
-		return;
-	}
-	// Créer un input file
-	const input = document.createElement('input');
-	input.type = 'file';
-	input.accept = '.apk';
-	input.onchange = async (e) => {
-		const file = e.target.files[0];
-		if (!file) return;
-		
-		try {
-			showToast('📤 Envoi du fichier en cours...', 'info');
-			const data = await uploadLocalApk(serial, file);
-			if (data.ok) {
-				showToast(`✅ APK envoyé avec succès: ${file.name}`, 'success');
-				setTimeout(() => showStorageDialog({ serial, name: deviceName }), 1000);
-			} else {
-				showToast(`❌ ${data.error || 'Erreur lors de l\'envoi'}`, 'error');
-			}
-		} catch (error) {
-			console.error('[upload dev game]', error);
-			showToast('❌ Erreur lors de l\'envoi du fichier', 'error');
+// XHR mesure le transfert du fichier PC. Les lignes suivantes viennent du casque via ADB.
+function requestApk(path, opts) {
+	return new Promise((resolve, reject) => {
+		const xhr = new XMLHttpRequest();
+		xhr.open('POST', path);
+		xhr.timeout = opts.timeout;
+		xhr.withCredentials = true;
+		for (const [key, value] of Object.entries(opts.headers)) xhr.setRequestHeader(key, value);
+		xhr.setRequestHeader('Accept', 'application/x-ndjson');
+		if (opts.body instanceof File) {
+			xhr.upload.onprogress = event => opts.onApkProgress({ stage: 'pc', bytes: event.loaded });
 		}
-	};
-	input.click();
-};
-
-function uploadLocalApk(serial, file) {
-	return api('/api/upload-dev-game?serial=' + encodeURIComponent(serial), {
-		method: 'POST', headers: { 'Content-Type': 'application/vnd.android.package-archive' },
-		body: file, timeout: 300000, _skipSessionProxy: true
+		let offset = 0;
+		let result;
+		function readLines(final) {
+			const text = xhr.responseText;
+			const end = final ? text.length : text.lastIndexOf('\n') + 1;
+			try {
+				for (const line of text.slice(offset, end).split('\n')) {
+					if (!line.trim()) continue;
+					const data = JSON.parse(line);
+					if (data.stage) opts.onApkProgress(data);
+					else result = data;
+				}
+				offset = end;
+			} catch (error) {
+				console.error('[apk]', error);
+				reject(new Error(`Réponse APK invalide (HTTP ${xhr.status})`));
+			}
+		}
+		xhr.onprogress = () => readLines(false);
+		xhr.onload = () => {
+			readLines(true);
+			if (xhr.status === 404) return reject(new Error('Route APK absente. Vérifiez la version du serveur local.'));
+			if (!result || (result.ok && xhr.status !== 200)) return reject(new Error(`Confirmation APK absente (HTTP ${xhr.status})`));
+			resolve(result);
+		};
+		xhr.ontimeout = () => reject(new Error('Délai dépassé. Vérifiez le casque avant de réessayer.'));
+		xhr.onerror = () => reject(new Error('Connexion au serveur local interrompue.'));
+		xhr.send(opts.body);
 	});
 }
 
-window.installDevGameOnHeadsets = async function(serials) {
-	const uniqueSerials = Array.from(new Set((serials || []).filter(Boolean)));
-	if (uniqueSerials.length === 0) {
-		showToast('⚠️ Aucun casque sélectionné', 'warning');
+async function runApkActions(serials, file, install) {
+	const panel = document.getElementById('apkProgress');
+	const buttons = document.querySelectorAll('#modal button:enabled:not([onclick="closeModal()"])');
+	buttons.forEach(button => { button.disabled = true; });
+	panel.replaceChildren();
+	try {
+		for (const serial of serials) {
+			const row = document.createElement('p');
+			panel.append(row);
+			const label = getDeviceLabelForSerial(serial);
+			const status = message => { row.textContent = `${label} : ${message}`; };
+			let failed = false;
+			const onApkProgress = ({ stage, bytes }) => {
+				if (stage === 'install') return status('Installation Android en cours, attente de la confirmation ADB…');
+				status(`${stage === 'pc' ? 'Lecture sur le PC' : 'Transfert ADB vers le casque'} : ${Math.floor(bytes * 100 / file.size)} %`);
+			};
+			try {
+				if (file) {
+					if (isRemoteSessionSerial(serial)) throw new Error('Envoi indisponible pour un casque distant.');
+					status(`Envoi de ${file.name}…`);
+					const upload = await api('/api/upload-dev-game?serial=' + encodeURIComponent(serial), {
+						method: 'POST', headers: { 'Content-Type': 'application/vnd.android.package-archive' },
+						body: file, timeout: 37 * 60 * 1000, _skipSessionProxy: true, onApkProgress
+					});
+					if (!upload.ok || upload.bytes !== file.size) throw new Error(upload.error || 'Transfert non confirmé.');
+					status(`${file.name} transféré (100 %), taille vérifiée. Cliquez sur « Installer APK ».`);
+				}
+				if (install) {
+					status('Vérification du casque avant installation…');
+					const result = await api('/api/install-dev-game', {
+						method: 'POST', headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({ serial }), timeout: APK_INSTALL_TIMEOUT, onApkProgress
+					});
+					if (!result.ok || !result.confirmed) throw new Error(result.error || 'Installation non confirmée par ADB.');
+					status('Installation confirmée par Android via ADB.');
+				}
+				row.style.color = '#2ecc71';
+			} catch (error) {
+				failed = true;
+				row.style.color = '#ff8278';
+				status(error.message);
+			}
+			if (!row.isConnected || !panel.offsetParent) {
+				showToast(row.textContent.replace(/</g, '&lt;'), failed ? 'error' : 'success', 8000);
+			}
+		}
+	} finally {
+		buttons.forEach(button => { button.disabled = false; });
+	}
+}
+
+function chooseApk(serials, install) {
+	const targets = [...new Set(serials.filter(Boolean))];
+	if (!targets.length) {
+		document.getElementById('apkProgress').textContent = 'Sélectionnez au moins un casque.';
 		return;
 	}
 	const input = document.createElement('input');
 	input.type = 'file';
 	input.accept = '.apk';
-	input.onchange = async (e) => {
-		const file = e.target.files[0];
+	input.onchange = () => {
+		const file = input.files[0];
 		if (!file) return;
-
-		showToast(`📤 Envoi de l'APK vers ${uniqueSerials.length} casque(s)...`, 'info');
-		const uploaded = [];
-		const uploadFailed = [];
-
-		for (const serial of uniqueSerials) {
-			try {
-				const data = isRemoteSessionSerial(serial) ? null : await uploadLocalApk(serial, file);
-				if (data && data.ok) {
-					uploaded.push(serial);
-				} else {
-					uploadFailed.push(serial);
-				}
-			} catch (error) {
-				uploadFailed.push(serial);
-			}
-		}
-
-		if (!uploaded.length) {
-			showToast('❌ Envoi APK échoué', 'error');
+		if (!/\.apk$/i.test(file.name) || file.size > 8 * 1024 ** 3) {
+			document.getElementById('apkProgress').textContent = 'Choisissez un fichier .apk de 8 Gio maximum.';
 			return;
 		}
-
-		if (uploadFailed.length) {
-			showToast(`⚠️ APK envoyé sur ${uploaded.length}/${uniqueSerials.length} casque(s)`, 'warning');
-		} else {
-			showToast('✅ APK envoyé sur tous les casques', 'success');
-		}
-
-		showToast('⚙️ Installation en cours...', 'info');
-		let installed = 0;
-		const installFailed = [];
-
-		for (const serial of uploaded) {
-			try {
-				const isRemote = isRemoteSessionSerial(serial);
-				const targetUser = isRemote ? getSessionDeviceOwner(serial) : '';
-				const res = isRemote
-					? await sendSessionApiRequest({
-						targetUser,
-						path: '/api/install-dev-game',
-						opts: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ serial }) }
-					})
-					: await api('/api/install-dev-game', {
-						method: 'POST',
-						headers: { 'Content-Type': 'application/json' },
-						body: JSON.stringify({ serial })
-					});
-				if (res && res.ok) {
-					installed += 1;
-				} else {
-					installFailed.push(serial);
-				}
-			} catch (error) {
-				installFailed.push(serial);
-			}
-		}
-
-		if (installed) {
-			showToast(`✅ APK installé sur ${installed}/${uniqueSerials.length} casque(s)`, installed === uniqueSerials.length ? 'success' : 'warning');
-		}
-		if (installFailed.length) {
-			showToast(`❌ Échec installation sur ${installFailed.length} casque(s)`, 'error');
-		}
+		runApkActions(targets, file, install);
 	};
 	input.click();
-};
+}
 
-window.installDevGameOnHeadset = async function(serial, deviceName) {
-	try {
-		showToast('⚙️ Installation en cours...', 'info');
-		const isRemote = isRemoteSessionSerial(serial);
-		const targetUser = isRemote ? getSessionDeviceOwner(serial) : '';
-		const res = isRemote
-			? await sendSessionApiRequest({
-				targetUser,
-				path: '/api/install-dev-game',
-				opts: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ serial }) }
-			})
-			: await api('/api/install-dev-game', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ serial })
-			});
-		
-		if (!res || !res.ok) {
-			showToast(`❌ ${res?.error || 'Erreur lors de l\'installation'}`, 'error');
-			return;
-		}
-		
-		showToast(`✅ APK installé avec succès sur ${deviceName}`, 'success');
-		setTimeout(() => showStorageDialog({ serial, name: deviceName }), 1500);
-		
-	} catch (error) {
-		console.error('[install dev game]', error);
-		showToast('❌ Erreur lors de l\'installation', 'error');
-	}
-};
+window.uploadDevGameToHeadset = serial => chooseApk([serial], false);
+window.installDevGameOnHeadsets = serials => chooseApk(serials, true);
+window.installDevGameOnHeadset = serial => runApkActions([serial], null, true);
 
 // ========== MODAL ========== 
 function showModal(html) {
