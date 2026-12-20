@@ -1,8 +1,7 @@
 // Launch Dashboard Script
 // Now downloads the Windows installer for VHR Dashboard
 
-// Lien direct vers le release GitHub de l'installateur
-const INSTALLER_URL = 'https://github.com/regatpeter-source/vhr-dashboard-site/releases/download/v1.0.5-client/VHR.Dashboard.Setup.1.0.5.exe';
+const INSTALLER_URL = '/download/client-full';
 
 function launchDashboard() {
     const btn = document.getElementById('launchBtn');
